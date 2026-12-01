@@ -18,6 +18,10 @@ services:
       NODE_ENV: production
       ENABLE_SWAGGER: ${OPENWA_ENABLE_SWAGGER:-false}
       SEND_PACING_ENABLED: "true"
+      # Reconnect the saved WhatsApp session whenever the container starts
+      # (server reboot, image update). Without it the session stays
+      # "disconnected" after a restart and reports stop sending.
+      AUTO_START_SESSIONS: "true"
       # Dashboard is reached over plain HTTP through an SSH tunnel; without
       # this the browser upgrades its scripts to https:// and renders blank.
       CSP_UPGRADE_INSECURE_REQUESTS: "false"

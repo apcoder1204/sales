@@ -153,6 +153,10 @@ curl -s -H "X-API-Key: $KEY" http://127.0.0.1:2785/api/sessions/$SID | python3 -
 
 1. Container down → `cd /home/cctvpoint/openwa && docker compose up -d`.
 2. Session not `ready` → try `POST /api/sessions/$SID/start` (same headers).
+   After a server reboot this used to be needed every time (incident
+   2026-12-01: reports stopped until the session was started by hand);
+   `AUTO_START_SESSIONS: "true"` in `docker-compose.yml` now reconnects the
+   saved session on every container start, with no QR or pairing code.
 3. Still `qr_ready` / logged out → re-link with a pairing code. On the sender
    phone open WhatsApp → Settings → Linked devices → Link a device → "Link
    with phone number instead" and keep that screen open, *then* request the
