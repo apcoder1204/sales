@@ -4,15 +4,18 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.dependencies import require_admin, require_role
+from app.core.dependencies import require_admin, require_role, require_super_admin
 from app.core.rate_limit import get_client_ip
 from app.db.session import get_db
 from app.schemas.whatsapp import (
+    WhatsAppSenderLinkRequest,
+    WhatsAppSenderLinkResponse,
+    WhatsAppSenderResponse,
     WhatsAppSettingsResponse,
     WhatsAppSettingsUpdate,
     WhatsAppStatusResponse,
 )
-from app.services import whatsapp_service
+from app.services import whatsapp_sender_service, whatsapp_service
 from app.services.whatsapp_gateway import WhatsAppGateway, get_whatsapp_gateway
 
 router = APIRouter(prefix="/whatsapp", tags=["WhatsApp"])
@@ -66,6 +69,33 @@ async def update_settings(
 ):
     await whatsapp_service.set_receiver(db, data.number, current_user)
     return await _settings_response(db, gateway)
+
+
+@router.get("/sender", response_model=WhatsAppSenderResponse)
+async def get_sender(
+    current_user=Depends(require_admin),
+    gateway: WhatsAppGateway = Depends(get_whatsapp_gateway),
+):
+    return await whatsapp_sender_service.sender_info(gateway, current_user)
+
+
+@router.post("/sender/reconnect", response_model=WhatsAppSenderResponse)
+async def reconnect_sender(
+    current_user=Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    gateway: WhatsAppGateway = Depends(get_whatsapp_gateway),
+):
+    return await whatsapp_sender_service.reconnect(db, gateway, current_user)
+
+
+@router.post("/sender/link", response_model=WhatsAppSenderLinkResponse)
+async def link_sender(
+    data: WhatsAppSenderLinkRequest,
+    current_user=Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db),
+    gateway: WhatsAppGateway = Depends(get_whatsapp_gateway),
+):
+    return await whatsapp_sender_service.link(db, gateway, data.number, current_user)
 
 
 @router.post("/send-report")

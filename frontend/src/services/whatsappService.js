@@ -16,6 +16,12 @@ export const whatsappService = {
     return data
   },
 
+  // The phone that sends reports. Admins read it and can reconnect it;
+  // only the superadmin links a new number (the server enforces both).
+  getSender: async () => (await api.get('/whatsapp/sender')).data,
+  reconnectSender: async () => (await api.post('/whatsapp/sender/reconnect', null, { timeout: 40000 })).data,
+  linkSender: async (number) => (await api.post('/whatsapp/sender/link', { number }, { timeout: 60000 })).data,
+
   // Sends a report PDF to the server-configured receiver. The receiver number
   // is never chosen here — the backend reads it from its own settings.
   sendReport: async ({ blob, filename, reportType, title, periodLabel, branchId }) => {

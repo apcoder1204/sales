@@ -7,6 +7,11 @@ Confirmed against OpenWA 0.32.1's OpenAPI spec (/api/docs-json):
        409 = session not connected (engine exists but not `ready`)
        404 = session not found
        400 "Session ... is not active" = session never started / stopped
+  POST /api/sessions/{id}/start                 -> starts the engine (initializing, then
+       ready if linked, qr_ready if not)
+  POST /api/sessions/{id}/logout                -> unlinks this device and wipes its login
+  POST /api/sessions/{id}/pairing-code          -> 201 {"pairingCode": "ABCD1234", ...}
+       body {phoneNumber: "<digits>"}; session must be started and not linked
   Auth header: X-API-Key
 """
 import base64
@@ -73,6 +78,52 @@ class WhatsAppGateway:
         except (httpx.HTTPError, ValueError) as e:
             logger.warning("OpenWA status check failed: %s", e)
             return "unreachable"
+
+    async def session_info(self) -> dict | None:
+        """The session as OpenWA reports it (status, phone, pushName,
+        connectedAt), or None if the gateway can't be reached. Never raises."""
+        try:
+            async with self._client() as c:
+                resp = await c.get(f"/sessions/{self._session_id}")
+            if resp.status_code != 200:
+                return None
+            return resp.json()
+        except (httpx.HTTPError, ValueError) as e:
+            logger.warning("OpenWA session read failed: %s", e)
+            return None
+
+    async def _post(self, path: str, json: dict | None = None) -> httpx.Response:
+        try:
+            async with self._client() as c:
+                return await c.post(f"/sessions/{self._session_id}{path}", json=json)
+        except httpx.TimeoutException as e:
+            raise GatewayTimeout(str(e)) from e
+        except httpx.HTTPError as e:
+            raise GatewayUnreachable(str(e)) from e
+
+    async def start_session(self) -> bool:
+        """Start the session's engine (reconnects a linked session). True if
+        OpenWA accepted; False if it refused, e.g. a start already running."""
+        resp = await self._post("/start")
+        if not resp.is_success:
+            logger.warning("OpenWA start refused: %s %s", resp.status_code, resp.text[:300])
+        return resp.is_success
+
+    async def logout_session(self) -> None:
+        """Unlink the current phone. Its stored login is wiped: linking again
+        needs a pairing code or QR."""
+        resp = await self._post("/logout")
+        if not resp.is_success:
+            raise GatewayRejected(resp.status_code, resp.text)
+
+    async def request_pairing_code(self, phone: str) -> str:
+        resp = await self._post("/pairing-code", json={"phoneNumber": phone})
+        if not resp.is_success:
+            raise GatewayRejected(resp.status_code, resp.text)
+        try:
+            return str(resp.json()["pairingCode"])
+        except (ValueError, KeyError) as e:
+            raise GatewayRejected(resp.status_code, resp.text) from e
 
     async def send_document(self, phone: str, pdf: bytes, filename: str, caption: str) -> None:
         payload = {

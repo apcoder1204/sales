@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     # changed in-app (used on the demo site, whose logins are shared).
     WHATSAPP_RECEIVER_OVERRIDE: str = ""
     WHATSAPP_CAPTION_PREFIX: str = ""
+    # Prod only: every N seconds, reconnect the WhatsApp session if it has
+    # dropped (server reboot, gateway restart). 0 turns it off.
+    WHATSAPP_WATCHDOG_SECONDS: int = 120
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 

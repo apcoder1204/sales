@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -18,7 +19,22 @@ from app.db.session import engine
 
 logger = logging.getLogger("dukani.errors")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Prod only (never demo, which shares the gateway): reconnect the
+    # WhatsApp session by itself after a server reboot or gateway restart.
+    from app.services import whatsapp_sender_service
+    task = None
+    if whatsapp_sender_service.manageable() and settings.WHATSAPP_WATCHDOG_SECONDS > 0:
+        task = asyncio.create_task(whatsapp_sender_service.watchdog_loop())
+    yield
+    if task:
+        task.cancel()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     docs_url="/api/docs" if settings.DEBUG else None,
@@ -44,6 +60,7 @@ app.add_middleware(AccessLogMiddleware)
 app.add_middleware(RequestIDMiddleware)
 
 app.include_router(api_router)
+
 
 
 @app.exception_handler(AppException)

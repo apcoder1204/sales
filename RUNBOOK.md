@@ -152,11 +152,14 @@ curl -s -H "X-API-Key: $KEY" http://127.0.0.1:2785/api/sessions/$SID | python3 -
 **Badge red / "WhatsApp haijaunganishwa"**
 
 1. Container down → `cd /home/cctvpoint/openwa && docker compose up -d`.
-2. Session not `ready` → try `POST /api/sessions/$SID/start` (same headers).
-   After a server reboot this used to be needed every time (incident
-   2026-12-01: reports stopped until the session was started by hand);
-   `AUTO_START_SESSIONS: "true"` in `docker-compose.yml` now reconnects the
-   saved session on every container start, with no QR or pairing code.
+2. Session not `ready` → Matawi → WhatsApp card → "Unganisha Upya" (admin or
+   superadmin), or `POST /api/sessions/$SID/start` (same headers). Normally
+   not needed: the prod backend checks every 2 minutes
+   (`WHATSAPP_WATCHDOG_SECONDS`, 0 = off) and restarts a `disconnected` or
+   `failed` session by itself; look for "WhatsApp watchdog" in the backend
+   log. Incident 2026-12-01: after a server reboot reports stopped until the
+   session was started by hand. `AUTO_START_SESSIONS: "true"` in the
+   gateway's `docker-compose.yml` also reconnects it on container start.
 3. Still `qr_ready` / logged out → re-link with a pairing code. On the sender
    phone open WhatsApp → Settings → Linked devices → Link a device → "Link
    with phone number instead" and keep that screen open, *then* request the
@@ -168,6 +171,15 @@ curl -s -H "X-API-Key: $KEY" http://127.0.0.1:2785/api/sessions/$SID | python3 -
    ```
    Fallback: QR via the dashboard over `ssh -L 2785:127.0.0.1:2785 dukani-prod`
    (`http://127.0.0.1:2785`, log in with the API key).
+
+**Changing the sending number.** Superadmin only, never on demo (demo shares
+the gateway). Matawi → WhatsApp card → "Badilisha Namba ya Kutuma" → type the
+new number → "Pata Msimbo". The current phone is unlinked at that moment, so
+have the new phone in hand. On the new phone: WhatsApp → Settings → Linked
+devices → Link a device → "Link with phone number instead" → type the 8-letter
+code within ~3 minutes ("Msimbo Mpya" gives a fresh one). The card switches to
+the new number by itself once the phone links. Both steps are in the audit log
+(`WHATSAPP_SENDER_LINK`, `WHATSAPP_SENDER_RECONNECT`).
 
 **Upgrading / re-pulling the image.** This server downloads from GitHub's
 container registry (ghcr.io) at ~46 KB/s, so `docker compose pull` stalls on

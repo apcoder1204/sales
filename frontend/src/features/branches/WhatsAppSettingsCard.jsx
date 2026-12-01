@@ -8,6 +8,7 @@ import { whatsappService } from '@services/whatsappService'
 import { useToast } from '@hooks/useToast'
 import { resolveApiErrorMessage } from '@utils/apiError'
 import SW from '@constants/sw'
+import WhatsAppSenderSection from './WhatsAppSenderSection'
 
 /**
  * Admin card for the single WhatsApp number that receives every report sent
@@ -18,6 +19,8 @@ export default function WhatsAppSettingsCard() {
   const [settings, setSettings] = useState(null)
   const [number, setNumber] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const refresh = () => whatsappService.getSettings().then(setSettings).catch(() => {})
 
   useEffect(() => {
     whatsappService
@@ -79,6 +82,7 @@ export default function WhatsAppSettingsCard() {
           </Button>
         )}
       </form>
+      <WhatsAppSenderSection onChange={refresh} />
     </Card>
   )
 }
